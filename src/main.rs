@@ -1,4 +1,5 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+mod design;
 mod views;
 fn main() -> eframe::Result {
     let Some(_instance) = single_instance() else {
@@ -9,7 +10,7 @@ fn main() -> eframe::Result {
         eframe::NativeOptions {
             viewport: eframe::egui::ViewportBuilder::default()
                 .with_title("CleanMyWindows")
-                .with_icon(icon())
+                .with_icon(design::icon())
                 .with_inner_size([1240., 850.])
                 .with_min_inner_size([1060., 720.]),
             ..Default::default()
@@ -56,11 +57,4 @@ fn single_instance() -> Option<std::fs::File> {
 #[cfg(not(windows))]
 fn single_instance() -> Option<()> {
     Some(())
-}
-fn icon() -> eframe::egui::IconData {
-    eframe::egui::IconData {
-        rgba: include_bytes!("../assets/app.rgba").to_vec(),
-        width: 64,
-        height: 64,
-    }
 }

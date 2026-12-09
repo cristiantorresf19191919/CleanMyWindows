@@ -1,3 +1,5 @@
+#[path = "lab.rs"]
+mod lab;
 use cleanmywindows::{
     cleanup::{self, Scan},
     inventory::{self, Tool},
@@ -32,6 +34,7 @@ const AMBER: Color32 = Color32::from_rgb(231, 178, 100);
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Page {
     Smart,
+    Lab,
     Protection,
     Performance,
     Cleanup,
@@ -43,7 +46,7 @@ enum Page {
     Activity,
 }
 impl Page {
-    fn all(lang: Language) -> [(Self, &'static str, &'static str); 10] {
+    fn all(lang: Language) -> [(Self, &'static str, &'static str); 11] {
         [
             (
                 Self::Smart,
@@ -52,6 +55,15 @@ impl Page {
                     lang,
                     "A checkup. No lab coat required.",
                     "Una revisión, sin bata de laboratorio."
+                ),
+            ),
+            (
+                Self::Lab,
+                tr!(lang, "Performance Lab", "Laboratorio"),
+                tr!(
+                    lang,
+                    "Less guesswork. More receipts.",
+                    "Menos suposiciones. Más pruebas."
                 ),
             ),
             (
@@ -196,6 +208,10 @@ pub struct CleanApp {
     ack: bool,
     last_sample: Option<Instant>,
     app_details: Option<model::InstalledApp>,
+    timeline: cleanmywindows::pulse::Timeline,
+    baseline: Option<cleanmywindows::pulse::Baseline>,
+    session_start: Instant,
+    motion: bool,
 }
 impl CleanApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
@@ -235,6 +251,7 @@ impl CleanApp {
             style.text_styles.insert(kind, FontId::proportional(size));
         }
         cc.egui_ctx.set_style(style);
+        crate::design::configure(&cc.egui_ctx, PURPLE, true);
         let (tx, rx) = mpsc::sync_channel(8);
         let wake = cc.egui_ctx.clone();
         let scope = storage::downloads().display().to_string();
@@ -274,6 +291,10 @@ impl CleanApp {
             ack: false,
             last_sample: None,
             app_details: None,
+            timeline: Default::default(),
+            baseline: lab::load_baseline(),
+            session_start: Instant::now(),
+            motion: lab::load_motion(),
         };
         app.reload_recovery();
         let tx = app.tx.clone();
@@ -448,6 +469,8 @@ impl CleanApp {
     fn poll(&mut self) {
         let lang = self.language;
         while let Ok(s) = self.monitor.rx.try_recv() {
+            self.timeline
+                .push(self.session_start.elapsed().as_secs_f64(), &s);
             self.snapshot = s;
             self.last_sample = Some(Instant::now());
         }
@@ -559,7 +582,7 @@ impl CleanApp {
     fn sidebar(&mut self, ctx: &egui::Context) {
         let lang = self.language;
         egui::SidePanel::left("navigation_v2")
-            .exact_width(220.)
+            .exact_width(236.)
             .resizable(false)
             .frame(egui::Frame::new().fill(NAV).inner_margin(19))
             .show(ctx, |ui| {
@@ -593,41 +616,28 @@ impl CleanApp {
                         name
                     };
                     let active = self.page == *page;
-                    let fill = if active {
-                        Color32::from_rgb(57, 51, 42)
-                    } else {
-                        NAV
-                    };
-                    let color = if active {
-                        Color32::from_rgb(241, 210, 158)
-                    } else {
-                        Color32::from_rgb(169, 178, 201)
-                    };
-                    if ui
-                        .add_sized(
-                            [182., 42.],
-                            egui::Button::new(
-                                RichText::new(format!("{:02}   {name}", index + 1))
-                                    .color(color)
-                                    .size(14.),
-                            )
-                            .fill(fill)
-                            .corner_radius(11)
-                            .frame(false),
-                        )
-                        .clicked()
-                    {
+                    if lab::navigation(ui, index, name, active, self.motion).clicked() {
                         self.page = *page;
                         self.filter.clear();
                     }
                     ui.add_space(2.);
                 }
                 ui.with_layout(Layout::bottom_up(Align::LEFT), |ui| {
+                    if ui
+                        .checkbox(
+                            &mut self.motion,
+                            tr!(lang, "Interface animations", "Animaciones de interfaz"),
+                        )
+                        .changed()
+                        && let Err(e) = lab::save_motion(self.motion)
+                    {
+                        self.notice = Some((e, true));
+                    }
                     ui.label(
                         RichText::new(tr!(
                             lang,
-                            "0.3 PREVIEW  ·  NATIVE RUST",
-                            "0.3 VISTA PREVIA  ·  RUST NATIVO"
+                            "0.4 PREVIEW  ·  NATIVE RUST",
+                            "0.4 VISTA PREVIA  ·  RUST NATIVO"
                         ))
                         .size(9.)
                         .color(Color32::from_rgb(132, 142, 169)),
@@ -743,7 +753,11 @@ impl CleanApp {
             };
             panel(ui, Color32::from_rgb(239, 234, 254), |ui| {
                 ui.horizontal(|ui| {
-                    ui.spinner();
+                    if crate::design::motion_enabled(ui.ctx()) {
+                        ui.spinner();
+                    } else {
+                        ui.label("●");
+                    }
                     ui.label(label);
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if ui
@@ -760,7 +774,7 @@ impl CleanApp {
     }
     fn smart(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let lang = self.language;
-        egui::Frame::new().fill(Color32::from_rgb(26,30,43)).corner_radius(22).inner_margin(28).show(ui,|ui|{ui.set_min_width(ui.available_width());ui.horizontal(|ui|{ui.vertical(|ui|{ui.set_width((ui.available_width()-210.).max(440.));ui.label(RichText::new(tr!(lang, "SMART SCAN", "ANÁLISIS INTELIGENTE")).size(11.).strong().color(Color32::from_rgb(224,195,147)));ui.add_space(10.);ui.label(RichText::new(tr!(lang, "Less clutter. Fewer mystery slowdowns.", "Menos desorden. Menos «¿y ahora qué?».")).size(29.).color(Color32::WHITE));ui.add_space(9.);ui.label(RichText::new(tr!(lang, "Clutter, startup, performance and protection, in one review.\nYour PC brings the data; you get the final say.", "Archivos, inicio, rendimiento y protección, en una revisión.\nTu PC pone los datos; tú tienes la última palabra.")).size(15.).color(Color32::from_rgb(171,181,201)));ui.add_space(17.);if ui.add_enabled(self.busy.is_none(),egui::Button::new(RichText::new(tr!(lang, "Start Smart Scan  →", "Iniciar análisis  →")).strong().color(NAV)).fill(Color32::from_rgb(232,204,157)).corner_radius(11)).clicked(){self.start_smart(ctx);}ui.add_space(5.);ui.label(RichText::new(self.last_scan.as_ref().map(|s|trf!(lang, "Last scan: {s}", "Último análisis: {s}")).unwrap_or_else(||tr!(lang, "Ready when you are · no automatic changes", "Cuando quieras · sin cambios automáticos").into())).size(11.).color(Color32::from_rgb(158,165,187)));});let(r,_)=ui.allocate_exact_size(Vec2::splat(165.),egui::Sense::hover());let c=r.center();for(radius,alpha)in[(76.,13),(64.,20),(49.,40)]{ui.painter().circle_filled(c,radius,Color32::from_rgba_unmultiplied(226,191,126,alpha));}ui.painter().circle_stroke(c,61.,Stroke::new(2.0_f32,Color32::from_rgb(195,172,132)));draw_mark(ui.painter(),c,30.,Color32::from_rgb(237,216,176));});});
+        self.dashboard_hero(ui, ctx);
         ui.add_space(14.);
         ui.horizontal(|ui| {
             ui.checkbox(
@@ -858,6 +872,8 @@ impl CleanApp {
             );
         });
         ui.add_space(24.);
+        self.spotlight(ui);
+        ui.add_space(20.);
         ui.label(
             RichText::new(tr!(lang, "Your review workspace", "Tu espacio de revisión")).size(21.),
         );
@@ -888,7 +904,7 @@ impl CleanApp {
             .iter()
             .filter(|s| !startup::review(s).is_empty())
             .count();
-        for (title, detail, page, color) in [
+        let destinations = [
             (
                 tr!(lang, "Cleanup", "Limpieza"),
                 cleanup,
@@ -951,9 +967,22 @@ impl CleanApp {
                 Page::Protection,
                 Color32::from_rgb(58, 132, 181),
             ),
-        ] {
-            tile(ui, lang, title, &detail, color, || self.page = page);
-            ui.add_space(8.);
+        ];
+        for row in destinations.chunks(2) {
+            ui.columns(2, |cols| {
+                for (column, (title, detail, page, color)) in row.iter().enumerate() {
+                    crate::design::card(&mut cols[column], *color, |ui| {
+                        ui.label(RichText::new(*title).size(20.).strong().color(*color));
+                        ui.add_space(5.);
+                        ui.set_min_height(115.);
+                        ui.label(RichText::new(detail).color(MUTED));
+                        if ui.button(tr!(lang, "Explore  →", "Explorar  →")).clicked() {
+                            self.page = *page;
+                        }
+                    });
+                }
+            });
+            ui.add_space(12.);
         }
         ui.add_space(14.);
         for f in model::findings_in(&self.snapshot, &self.inventory, lang) {
@@ -2334,25 +2363,26 @@ impl CleanApp {
 impl eframe::App for CleanApp {
     fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
         let lang = self.language;
+        ctx.data_mut(|d| d.insert_temp(egui::Id::new("interface-motion"), self.motion));
+        let duration = if crate::design::motion_enabled(ctx) {
+            0.18
+        } else {
+            0.
+        };
+        if ctx.style().animation_time != duration {
+            ctx.style_mut(|s| s.animation_time = duration);
+        }
         self.poll();
         self.sidebar(ctx);
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(BG).inner_margin(28))
             .show(ctx, |ui| {
-                let rect = ui.max_rect();
-                let painter = ui.painter();
-                painter.circle_filled(
-                    rect.right_top() + Vec2::new(-100., 80.),
-                    280.,
-                    Color32::from_rgb(21, 21, 27),
-                );
-                painter.circle_filled(
-                    rect.left_bottom() + Vec2::new(120., -80.),
-                    230.,
-                    Color32::from_rgb(17, 23, 35),
-                );
+                crate::design::atmosphere(ui, PURPLE);
+                if self.motion {
+                    crate::design::reveal(ui, self.page as u8);
+                }
                 egui::ScrollArea::vertical()
-                    .id_salt("main_content")
+                    .id_salt(("main_content", self.page as u8))
                     .show(ui, |ui| {
                         ui.set_min_width(ui.available_width());
                         if self.review.is_some() {
@@ -2361,6 +2391,7 @@ impl eframe::App for CleanApp {
                         self.header(ui);
                         match self.page {
                             Page::Smart => self.smart(ui, ctx),
+                            Page::Lab => self.lab(ui),
                             Page::Protection => self.protection(ui, ctx),
                             Page::Performance => self.performance(ui),
                             Page::Cleanup => self.cleanup(ui, ctx),
@@ -2476,9 +2507,17 @@ fn metric(ui: &mut egui::Ui, title: &str, value: &str, detail: &str, ratio: f32,
         ui.add(egui::Label::new(RichText::new(detail).size(11.).color(MUTED)).truncate());
         ui.add_space(8.);
         ui.add(
-            egui::ProgressBar::new(ratio.clamp(0., 1.))
-                .desired_height(4.)
-                .fill(color),
+            egui::ProgressBar::new(ui.ctx().animate_value_with_time(
+                egui::Id::new(("metric", title)),
+                ratio.clamp(0., 1.),
+                if !crate::design::motion_enabled(ui.ctx()) {
+                    0.
+                } else {
+                    0.35
+                },
+            ))
+            .desired_height(4.)
+            .fill(color),
         );
     });
 }

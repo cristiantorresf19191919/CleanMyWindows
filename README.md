@@ -1,10 +1,22 @@
-# CleanMyWindows 0.3 preview
+# CleanMyWindows 0.4 preview
 
 A native Rust maintenance app for Windows 10/11 x64. The dark glass design uses
 smoky layered panels, fine borders and champagne gold accents. It is independent
 of CleanMyMac and MacPaw; no web runtime is required.
 
 ## Available now
+
+- Performance Lab keeps up to 180 CPU/RAM samples (about six minutes). Its chart
+  uses real observation times, leaves gaps for missing samples, and reports peak
+  usage and observed high-CPU intervals without treating sleep as continuous load.
+- Capture a persistent local baseline, compare CPU averages, physical memory use
+  and process counts, and save a JSON comparison report. Reports contain aggregate
+  measurements, not process names or file paths. Compare similar workloads; these
+  observations do not establish a causal speed improvement.
+- A redesigned dashboard pairs a scan orbit with live app spotlights, vector
+  navigation icons, two-column review cards, and finite page/hover transitions.
+  A saved interface-motion toggle and Windows reduced-motion preference limit
+  animation; idle pages do not run a continuous animation loop.
 
 - Smart Scan coordinates startup/application inventory, Windows security status,
   cleanup preview and a selected-folder storage analysis. Threat scanning is opt-in.
@@ -39,7 +51,8 @@ through Windows Security. This app is not a replacement antivirus engine.
 
 ## File changes and limits
 
-Every app-initiated mutation requires review and confirmation. Cleanup checks
+File cleanup, recovery and startup changes require review and confirmation. Saving
+app preferences, baselines and comparison reports is an explicit local action. Cleanup checks
 creation and modification age (7 days; dumps/reports 30 days), then revalidates
 opened files before moving them. Links/reparse points, hardlinks, locked or changed
 files are skipped. Recovery never overwrites an existing original file. Moves
