@@ -125,8 +125,11 @@ fn bounded_read(mut input: impl Read) -> String {
     }
     if output.starts_with(&[0xff, 0xfe]) {
         let chars: Vec<_> = output[2..]
-            .chunks_exact(2)
-            .map(|v| u16::from_le_bytes([v[0], v[1]]))
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .copied()
+            .map(u16::from_le_bytes)
             .collect();
         String::from_utf16_lossy(&chars)
     } else {
