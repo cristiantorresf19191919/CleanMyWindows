@@ -58,12 +58,14 @@ impl Timeline {
     /// Count observed high-pressure intervals only. A sleep/stall is not assumed
     /// to be continuous load; both endpoints must be high and <=5 seconds apart.
     pub fn high_cpu_seconds(&self) -> f64 {
-        self.samples
+        let seconds: f64 = self
+            .samples
             .iter()
             .zip(self.samples.iter().skip(1))
             .filter(|(a, b)| a.cpu >= 80. && b.cpu >= 80. && b.seconds - a.seconds <= 5.)
             .map(|(a, b)| b.seconds - a.seconds)
-            .sum()
+            .sum();
+        if seconds > 0. { seconds } else { 0. }
     }
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -157,6 +159,7 @@ mod tests {
     #[test]
     fn gaps_and_low_samples_do_not_count_as_sustained_pressure() {
         let mut t = Timeline::default();
+        assert_eq!(t.high_cpu_seconds().to_bits(), 0_f64.to_bits());
         let mut s = snapshot();
         for time in [0., 2., 4., 200., 202.] {
             t.push(time, &s);

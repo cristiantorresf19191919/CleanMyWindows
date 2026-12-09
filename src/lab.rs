@@ -305,7 +305,7 @@ impl CleanApp {
                     .color(MUTED),
                 );
             });
-            chart(ui, &self.timeline);
+            chart(ui, &self.timeline, lang);
             if !fresh {
                 ui.colored_label(AMBER,tr!(lang,"Waiting for fresh telemetry. Old samples are not live readings.","Esperando datos recientes. Las muestras anteriores no son lecturas en vivo."));
             }
@@ -479,11 +479,24 @@ impl CleanApp {
         }
     }
 }
-fn chart(ui: &mut egui::Ui, timeline: &cleanmywindows::pulse::Timeline) {
+fn chart(ui: &mut egui::Ui, timeline: &cleanmywindows::pulse::Timeline, lang: Language) {
     let (r, _) =
         ui.allocate_exact_size(Vec2::new(ui.available_width(), 174.), egui::Sense::hover());
-    let r = r.shrink2(Vec2::new(2., 10.));
+    let outer = r.shrink2(Vec2::new(2., 10.));
+    let r = egui::Rect::from_min_max(
+        outer.min + Vec2::new(34., 0.),
+        outer.max - Vec2::new(0., 14.),
+    );
     let p = ui.painter();
+    for (v, label) in [(1., "100%"), (0.5, "50%"), (0., "0%")] {
+        p.text(
+            egui::pos2(outer.left(), r.bottom() - r.height() * v),
+            egui::Align2::LEFT_CENTER,
+            label,
+            FontId::proportional(9.),
+            MUTED,
+        );
+    }
     for v in [0., 0.25, 0.5, 0.75, 1.] {
         let y = r.bottom() - r.height() * v;
         p.line_segment(
@@ -497,6 +510,20 @@ fn chart(ui: &mut egui::Ui, timeline: &cleanmywindows::pulse::Timeline) {
     }
     let first = samples.front().unwrap().seconds;
     let span = timeline.span().max(1.);
+    p.text(
+        r.left_bottom() + Vec2::new(0., 12.),
+        egui::Align2::LEFT_CENTER,
+        format!("−{span:.0}s"),
+        FontId::proportional(9.),
+        MUTED,
+    );
+    p.text(
+        r.right_bottom() + Vec2::new(0., 12.),
+        egui::Align2::RIGHT_CENTER,
+        tr!(lang, "now", "ahora"),
+        FontId::proportional(9.),
+        MUTED,
+    );
     for channel in 0..2 {
         let color = if channel == 0 { PURPLE } else { GREEN };
         for (a, b) in samples

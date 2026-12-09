@@ -586,6 +586,7 @@ impl CleanApp {
             .resizable(false)
             .frame(egui::Frame::new().fill(NAV).inner_margin(19))
             .show(ctx, |ui| {
+                ui.spacing_mut().item_spacing.y = 4.;
                 if self.review.is_some() {
                     ui.disable();
                 }
