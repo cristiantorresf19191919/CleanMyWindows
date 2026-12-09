@@ -610,19 +610,24 @@ impl CleanApp {
                         .color(Color32::from_rgb(137, 144, 171)),
                 );
                 ui.add_space(10.);
-                for (index, (page, name, _)) in Page::all(lang).iter().enumerate() {
-                    let name = if *page == Page::Smart && lang == Language::Es {
-                        "Análisis"
-                    } else {
-                        name
-                    };
-                    let active = self.page == *page;
-                    if lab::navigation(ui, index, name, active, self.motion).clicked() {
-                        self.page = *page;
-                        self.filter.clear();
-                    }
-                    ui.add_space(2.);
-                }
+                egui::ScrollArea::vertical()
+                    .id_salt("navigation-pages")
+                    .max_height((ui.available_height() - 95.).max(180.))
+                    .show(ui, |ui| {
+                        for (index, (page, name, _)) in Page::all(lang).iter().enumerate() {
+                            let name = if *page == Page::Smart && lang == Language::Es {
+                                "Análisis"
+                            } else {
+                                name
+                            };
+                            let active = self.page == *page;
+                            if lab::navigation(ui, index, name, active, self.motion).clicked() {
+                                self.page = *page;
+                                self.filter.clear();
+                            }
+                            ui.add_space(2.);
+                        }
+                    });
                 ui.with_layout(Layout::bottom_up(Align::LEFT), |ui| {
                     if ui
                         .checkbox(

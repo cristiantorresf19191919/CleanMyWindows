@@ -11,8 +11,8 @@ fn main() -> eframe::Result {
             viewport: eframe::egui::ViewportBuilder::default()
                 .with_title("CleanMyWindows")
                 .with_icon(design::icon())
-                .with_inner_size([1240., 850.])
-                .with_min_inner_size([1060., 720.]),
+                .with_inner_size([1240., 740.])
+                .with_min_inner_size([1060., 680.]),
             ..Default::default()
         },
         Box::new(|cc| Ok(Box::new(views::CleanApp::new(cc)))),
