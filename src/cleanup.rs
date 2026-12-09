@@ -480,7 +480,9 @@ mod tests {
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
         fs::create_dir(&p).unwrap();
-        p
+        // Windows CI may expose TEMP with an 8.3 user-name alias. Production
+        // scans use canonical roots, so fixtures must use the same path form.
+        fs::canonicalize(p).unwrap()
     }
     fn old_file(path: &Path) {
         fs::write(path, b"test data").unwrap();
