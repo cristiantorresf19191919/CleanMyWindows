@@ -1,0 +1,11 @@
+/target/
+/dist/
+*.log
+*.pdb
+*.res
+*.pid
+/performance-sample.json
+/scan-fixture-empty/
+.env
+.env.*
+!.env.example

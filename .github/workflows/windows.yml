@@ -1,0 +1,34 @@
+name: Windows build
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Test
+        run: cargo test --locked
+      - name: Lint
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Release
+        run: cargo build --release --locked
+      - name: Package
+        shell: pwsh
+        run: ./scripts/package.ps1 -SkipBuild
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CleanMyWindows-Windows-x64
+          path: dist/CleanMyWindows-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 14

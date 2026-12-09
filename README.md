@@ -1,0 +1,95 @@
+# CleanMyWindows 0.3 preview
+
+A native Rust maintenance app for Windows 10/11 x64. The dark glass design uses
+smoky layered panels, fine borders and champagne gold accents. It is independent
+of CleanMyMac and MacPaw; no web runtime is required.
+
+## Available now
+
+- Smart Scan coordinates startup/application inventory, Windows security status,
+  cleanup preview and a selected-folder storage analysis. Threat scanning is opt-in.
+- Live CPU, RAM, process I/O, network rates, busiest physical GPU engine and any
+  temperatures exposed by the hardware/driver. App groups show rolling CPU and
+  observed memory growth. A memory-growth signal is not proof of a leak.
+- Cleanup previews old user Temp, crash dumps and archived error reports, plus
+  optional old Edge/Chrome caches. No cookies, browsing history or sessions.
+- Storage breakdown by folder and extension, largest files, empty-folder counts
+  and BLAKE3 content duplicate comparison. Comparison does not remove copies.
+- Your own Run startup entries can be backed up and paused, then restored.
+  Other startup entries, services and scheduled tasks are inventoried for review.
+- Installed desktop-app inventory and links to Windows' authoritative uninstaller,
+  update, reliability, drive optimization and system cleanup tools.
+- Recovery holds selected files, supports restore without overwrite, and offers
+  separately confirmed permanent removal. Holding does not free space.
+- Local activity history, bounded scans, background jobs and cancellation.
+
+## Threat checks: you decide
+
+Uses the installed Microsoft Defender engine for a custom file/folder scan with
+`-DisableRemediation` and existing CPU throttling policy. CleanMyWindows does not
+request automatic threat removal or change security settings. Windows real-time
+protection and configured cloud protection remain independent and may take their
+own action. A report applies only to the chosen target. A failed, cancelled or
+ambiguous scan is never displayed as clean.
+
+Choose an exact file from a report for manual review and holding, if desired.
+The local recovery store is not a hardened antivirus sandbox or encrypted
+quarantine. Do not open suspected files. System/protected files should be handled
+through Windows Security. This app is not a replacement antivirus engine.
+
+## File changes and limits
+
+Every app-initiated mutation requires review and confirmation. Cleanup checks
+creation and modification age (7 days; dumps/reports 30 days), then revalidates
+opened files before moving them. Links/reparse points, hardlinks, locked or changed
+files are skipped. Recovery never overwrites an existing original file. Moves
+need the same volume. Permanent removal cannot be undone by this app.
+
+Storage analysis is limited to 100,000 entries, 50,000 files and depth 32.
+Duplicate comparison caps each file at 2 GiB and the budget at 8 GiB. Partial
+results and inaccessible entries are identified. Sizes are logical bytes;
+compression, hardlinks and allocation may make actual disk usage differ.
+CPU/RAM monitoring runs about every 2 seconds; drive/sensor refresh about 30 seconds.
+GPU/sensors may be unavailable. App sizes are publisher estimates. Missing data
+is not a healthy result. Registry startup state is best-effort Windows data.
+
+## Run and build
+
+Open `CleanMyWindows.exe`. No elevation or automatic startup is requested.
+Closing the app stops monitoring and requests cancellation of its worker. Defender
+may finish work already underway. This preview is unsigned.
+
+```powershell
+cargo fmt --all -- --check
+cargo test --locked
+cargo clippy --all-targets --locked -- -D warnings
+cargo build --release --locked
+```
+
+Requires Rust stable, MSVC C++ build tools, Windows SDK and an OpenGL-capable driver.
+Local data is under `%LOCALAPPDATA%\CleanMyWindows` (activity, startup backups,
+Recovery/files and its journal). Keep that folder for restore. Local records can
+contain file paths and command lines. There is no app telemetry. Defender may
+use its own configured network services.
+
+## Preview scope
+
+System repair, residual-file attribution, cookie/history cleaning, developer
+artifact cleanup, gaming profiles, SSD SMART, boot-time measurement, automatic
+maintenance and software updates are future work. Windows tools cover relevant
+system actions today. No registry cleaner, RAM flushing, synthetic health score,
+automatic service disabling or promised FPS/speed boost is included.
+
+## English / Español
+
+Use the language picker at the top right. English and Spanish are available throughout navigation, feature descriptions, progress, diagnostics and confirmations. The initial language follows Windows’ UI language and your choice is saved in preferences.json. Native tool reports and technical error details retain their original language; older activity entries also retain the language used when recorded. Language switching is disabled during a job or an action review.
+
+The feature copy adds light humor while security results and irreversible-action confirmations remain literal. Original app icons are embedded in the executable and window.
+
+
+## Source sync
+
+Source of truth: https://github.com/cristiantorresf19191919/CleanMyWindows
+
+Use git pull --ff-only before making changes on another PC. GitHub tracks source and assets; user settings, activity logs, held files and startup backups stay local.
+
