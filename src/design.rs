@@ -228,23 +228,34 @@ pub fn reveal(ui: &mut egui::Ui, key: impl std::hash::Hash) {
     if !motion_enabled(ui.ctx()) {
         return;
     }
-    let now = ui.input(|i| i.time);
-    let id = egui::Id::new("content-reveal");
-    let key = egui::Id::new(key);
-    let start = ui.ctx().data_mut(|d| {
-        let (old, start) = d.get_temp::<(egui::Id, f64)>(id).unwrap_or((key, now));
-        let start = if old == key { start } else { now };
-        d.insert_temp(id, (key, start));
+    let eased = settle(ui.ctx(), egui::Id::new("content-reveal"), key, 0.38);
+    ui.set_opacity(0.55 + 0.45 * eased);
+    ui.add_space((1. - eased) * 8.);
+}
+/// One short transition per revision. Settled and reduced-motion states never
+/// schedule animation frames. Diagnostic values themselves are never eased.
+pub fn settle(
+    ctx: &egui::Context,
+    id: egui::Id,
+    revision: impl std::hash::Hash,
+    seconds: f64,
+) -> f32 {
+    if !motion_enabled(ctx) {
+        return 1.;
+    }
+    let now = ctx.input(|i| i.time);
+    let revision = egui::Id::new(revision);
+    let start = ctx.data_mut(|d| {
+        let (old, start) = d.get_temp::<(egui::Id, f64)>(id).unwrap_or((revision, now));
+        let start = if old == revision { start } else { now };
+        d.insert_temp(id, (revision, start));
         start
     });
-    let t = ((now - start) / 0.32).clamp(0., 1.) as f32;
-    let eased = 1. - (1. - t).powi(3);
-    ui.set_opacity(0.35 + 0.65 * eased);
-    ui.add_space((1. - eased) * 8.);
+    let t = ((now - start) / seconds.max(0.001)).clamp(0., 1.) as f32;
     if t < 1. {
-        ui.ctx()
-            .request_repaint_after(std::time::Duration::from_millis(16));
+        ctx.request_repaint_after(std::time::Duration::from_millis(16));
     }
+    1. - (1. - t).powi(3)
 }
 /// Painted light on the canvas, rather than a blur pass over the desktop.
 pub fn atmosphere(ui: &egui::Ui, accent: Color32) {
@@ -321,6 +332,25 @@ pub fn card<R>(ui: &mut egui::Ui, accent: Color32, body: impl FnOnce(&mut egui::
         ],
         Stroke::new(1.0_f32, mix(BORDER, accent, 0.15 + hover * 0.45)),
     );
+    let sweep = settle(
+        ui.ctx(),
+        output.response.id.with("rim-sweep"),
+        output.response.hovered(),
+        0.48,
+    );
+    if output.response.hovered() && sweep < 1. && motion_enabled(ui.ctx()) {
+        let left = r.left() + 22.;
+        let right = (r.right() - 22.).max(left);
+        let center = egui::lerp(left..=right, sweep);
+        let light = accent.gamma_multiply((std::f32::consts::PI * sweep).sin() * 0.8);
+        ui.painter().line_segment(
+            [
+                egui::pos2((center - 24.).max(left), r.top() + 1.),
+                egui::pos2((center + 24.).min(right), r.top() + 1.),
+            ],
+            Stroke::new(1.5_f32, light),
+        );
+    }
     output.inner
 }
 pub fn motion_enabled(ctx: &egui::Context) -> bool {
@@ -328,12 +358,29 @@ pub fn motion_enabled(ctx: &egui::Context) -> bool {
         && ctx.data(|d| {
             d.get_temp::<bool>(egui::Id::new("interface-motion"))
                 .unwrap_or(true)
+                && !d
+                    .get_temp::<bool>(egui::Id::new("resource-observation"))
+                    .unwrap_or(false)
         })
 }
 
 #[cfg(test)]
 mod design_tests {
     use super::*;
+    #[test]
+    fn resource_observation_suppresses_decorative_motion_without_changing_preference() {
+        let ctx = egui::Context::default();
+        ctx.data_mut(|d| {
+            d.insert_temp(egui::Id::new("interface-motion"), true);
+            d.insert_temp(egui::Id::new("resource-observation"), true);
+        });
+        assert!(!motion_enabled(&ctx));
+        assert_eq!(settle(&ctx, egui::Id::new("report"), 1, 0.5), 1.);
+        assert_eq!(
+            ctx.data(|d| d.get_temp::<bool>(egui::Id::new("interface-motion"))),
+            Some(true)
+        );
+    }
     #[test]
     fn explicit_theme_survives_opposite_system_preference() {
         let ctx = egui::Context::default();

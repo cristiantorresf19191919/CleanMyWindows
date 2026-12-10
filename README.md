@@ -34,7 +34,11 @@ with the installed Defender engine, not a new AI model or a rootkit detector.
 - A redesigned dashboard pairs a scan orbit with live app spotlights, vector
   navigation icons, two-column review cards, and finite page/hover transitions.
   A saved interface-motion toggle and Windows reduced-motion preference limit
-  animation; idle pages do not run a continuous animation loop.
+  animation; idle pages do not run a continuous animation loop. Gold rim sweeps,
+  press feedback, growing navigation markers and a brief report-chart reveal
+  settle after interaction. Decorative motion pauses during investigation and
+  Smart Scans that include resource observation; displayed diagnostic values
+  remain the measured values.
 
 - Smart Scan coordinates startup/application inventory, Windows security status,
   cleanup preview and a selected-folder storage analysis. Full file/folder threat

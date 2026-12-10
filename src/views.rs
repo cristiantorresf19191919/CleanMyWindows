@@ -695,7 +695,15 @@ impl CleanApp {
                                 name
                             };
                             let active = self.page == *page;
-                            if lab::navigation(ui, index, name, active, self.motion).clicked() {
+                            if lab::navigation(
+                                ui,
+                                index,
+                                name,
+                                active,
+                                crate::design::motion_enabled(ctx),
+                            )
+                            .clicked()
+                            {
                                 self.page = *page;
                                 self.filter.clear();
                             }
@@ -2453,7 +2461,15 @@ impl CleanApp {
 impl eframe::App for CleanApp {
     fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
         let lang = self.language;
-        ctx.data_mut(|d| d.insert_temp(egui::Id::new("interface-motion"), self.motion));
+        self.poll();
+        ctx.data_mut(|d| {
+            d.insert_temp(egui::Id::new("interface-motion"), self.motion);
+            d.insert_temp(
+                egui::Id::new("resource-observation"),
+                self.investigation_progress.is_some()
+                    || (self.smart_active && self.include_investigation),
+            );
+        });
         let duration = if crate::design::motion_enabled(ctx) {
             0.18
         } else {
@@ -2462,7 +2478,6 @@ impl eframe::App for CleanApp {
         if ctx.style().animation_time != duration {
             ctx.style_mut(|s| s.animation_time = duration);
         }
-        self.poll();
         self.sidebar(ctx);
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(BG).inner_margin(28))
@@ -2535,7 +2550,7 @@ impl eframe::App for CleanApp {
                 self.app_details = None;
             }
         }
-        if self.busy.is_some() {
+        if self.busy.is_some() && self.investigation_progress.is_none() {
             ctx.request_repaint_after(Duration::from_millis(200));
         }
     }
@@ -2562,12 +2577,43 @@ fn panel(ui: &mut egui::Ui, tint: Color32, add: impl FnOnce(&mut egui::Ui)) {
         });
 }
 fn primary(ui: &mut egui::Ui, text: &str, enabled: bool) -> egui::Response {
-    ui.add_enabled(
+    let response = ui.add_enabled(
         enabled,
         egui::Button::new(RichText::new(text).strong().color(NAV))
             .fill(PURPLE)
             .corner_radius(10),
-    )
+    );
+    let motion = crate::design::motion_enabled(ui.ctx());
+    let hover = ui.ctx().animate_bool_with_time(
+        response.id.with("action-hover"),
+        response.hovered() && response.enabled(),
+        if motion { 0.18 } else { 0. },
+    );
+    let press = ui.ctx().animate_bool_with_time(
+        response.id.with("action-press"),
+        response.is_pointer_button_down_on(),
+        if motion { 0.10 } else { 0. },
+    );
+    if hover > 0. || press > 0. {
+        ui.painter().rect_stroke(
+            response.rect.shrink(1. + press),
+            9,
+            Stroke::new(
+                1_f32,
+                Color32::from_white_alpha((hover * 105. + press * 40.) as u8),
+            ),
+            egui::StrokeKind::Inside,
+        );
+        let y = response.rect.top() + 2. + press;
+        ui.painter().line_segment(
+            [
+                egui::pos2(response.rect.left() + 12., y),
+                egui::pos2(response.rect.right() - 12., y),
+            ],
+            Stroke::new(1_f32, Color32::from_white_alpha((hover * 90.) as u8)),
+        );
+    }
+    response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 fn tile(
     ui: &mut egui::Ui,

@@ -643,6 +643,19 @@ fn investigation_chart(ui: &mut egui::Ui, report: &Report, lang: Language) {
         );
     }
     let span = report.timeline.last().map_or(1., |p| p.seconds).max(1.);
+    let reveal = crate::design::settle(
+        ui.ctx(),
+        ui.id().with("investigation-chart-reveal"),
+        &report.created_at,
+        0.50,
+    );
+    let painter = ui.painter().with_clip_rect(
+        egui::Rect::from_min_max(
+            rect.min,
+            egui::pos2(rect.left() + rect.width() * reveal, rect.bottom()),
+        )
+        .intersect(ui.clip_rect()),
+    );
     for (a, b) in report
         .timeline
         .iter()
@@ -658,7 +671,7 @@ fn investigation_chart(ui: &mut egui::Ui, report: &Report, lang: Language) {
                         rect.bottom() - rect.height() * v.clamp(0., 100.) / 100.,
                     )
                 };
-                ui.painter().line_segment(
+                painter.line_segment(
                     [point(a.seconds, av), point(b.seconds, bv)],
                     Stroke::new(1.5_f32, if channel == 0 { PURPLE } else { GREEN }),
                 );

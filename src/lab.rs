@@ -51,9 +51,17 @@ pub(super) fn navigation(
         ),
     );
     let color = if selected { PURPLE } else { MUTED };
-    if selected {
+    let selection = ui.ctx().animate_bool_with_time(
+        response.id.with("selection"),
+        selected,
+        if motion { 0.24 } else { 0. },
+    );
+    if selection > 0. {
         ui.painter().rect_filled(
-            egui::Rect::from_min_size(r.left_top() + Vec2::new(0., 11.), Vec2::new(3., 17.)),
+            egui::Rect::from_center_size(
+                r.left_center() + Vec2::new(1.5, 0.),
+                Vec2::new(3., 17. * selection),
+            ),
             2,
             PURPLE,
         );
@@ -279,12 +287,13 @@ impl CleanApp {
                 let (r,hover)=ui.allocate_exact_size(Vec2::new(162.,205.),egui::Sense::hover());
                 let now=ui.input(|i|i.time);
                 let active=self.busy.is_some();
-                let motion=self.motion&&!crate::design::reduced_motion();
-                let phase=if motion&&(active||now<1.2){now as f32*0.8}else{0.6};
+                let motion=crate::design::motion_enabled(ctx);
+                let arrival=crate::design::settle(ctx,hover.id.with("orbit-arrival"),self.last_scan.as_deref(),0.75);
+                let phase=if motion&&active{now as f32*0.8}else{0.6+arrival*0.55};
                 let lift=ctx.animate_bool_with_time(hover.id.with("orb"),hover.hovered(),if motion{0.25}else{0.});
                 crate::design::orbit(ui.painter(),r.center(),62.+lift*3.,phase,PURPLE);
                 draw_mark(ui.painter(),r.center(),28.,PURPLE);
-                if motion&&(active||now<1.2){ctx.request_repaint_after(Duration::from_millis(33));}
+                if motion&&active{ctx.request_repaint_after(Duration::from_millis(33));}
                 ui.painter().text(r.center_bottom()+Vec2::new(0.,-8.),egui::Align2::CENTER_CENTER,if active{tr!(lang,"READING THE ROOM","LEYENDO EL AMBIENTE")}else{tr!(lang,"YOUR PC, IN FOCUS","TU PC, EN FOCO")},FontId::proportional(9.),MUTED);
             });
         });
