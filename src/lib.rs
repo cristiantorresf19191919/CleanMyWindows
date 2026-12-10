@@ -2,6 +2,7 @@ pub mod cleanup;
 pub mod gpu;
 pub mod i18n;
 pub mod inventory;
+pub mod investigation;
 pub mod model;
 pub mod monitor;
 pub mod pulse;

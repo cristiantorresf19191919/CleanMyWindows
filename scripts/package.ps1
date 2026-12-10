@@ -17,6 +17,7 @@ $destination = Join-Path $project 'dist\CleanMyWindows'
 New-Item -ItemType Directory -Path $destination -Force | Out-Null
 Copy-Item -LiteralPath $binary -Destination (Join-Path $destination 'CleanMyWindows.exe') -Force
 Copy-Item -LiteralPath (Join-Path $project 'README.md'),(Join-Path $project 'ROADMAP.md') -Destination $destination -Force
+Copy-Item -LiteralPath (Join-Path $project 'docs\INVESTIGATION.md') -Destination $destination -Force
 Copy-Item -LiteralPath (Join-Path $project 'assets\app.ico') -Destination (Join-Path $destination 'app.ico') -Force
 Compress-Archive -Path (Join-Path $destination '*') -DestinationPath (Join-Path $project 'dist\CleanMyWindows-Windows-x64.zip') -Force
 Get-FileHash -LiteralPath (Join-Path $destination 'CleanMyWindows.exe') -Algorithm SHA256

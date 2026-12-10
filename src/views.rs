@@ -1,3 +1,5 @@
+#[path = "investigate_view.rs"]
+mod investigate_view;
 #[path = "lab.rs"]
 mod lab;
 use cleanmywindows::{
@@ -35,6 +37,7 @@ const AMBER: Color32 = Color32::from_rgb(231, 178, 100);
 enum Page {
     Smart,
     Lab,
+    Investigate,
     Protection,
     Performance,
     Cleanup,
@@ -46,7 +49,7 @@ enum Page {
     Activity,
 }
 impl Page {
-    fn all(lang: Language) -> [(Self, &'static str, &'static str); 11] {
+    fn all(lang: Language) -> [(Self, &'static str, &'static str); 12] {
         [
             (
                 Self::Smart,
@@ -64,6 +67,15 @@ impl Page {
                     lang,
                     "Less guesswork. More receipts.",
                     "Menos suposiciones. Más pruebas."
+                ),
+            ),
+            (
+                Self::Investigate,
+                tr!(lang, "Investigate", "Investigar"),
+                tr!(
+                    lang,
+                    "Find the workload. Follow the evidence.",
+                    "Encuentra la carga. Sigue las pistas."
                 ),
             ),
             (
@@ -155,6 +167,8 @@ impl Page {
 enum Message {
     Inventory(Inventory),
     Security(Result<SecurityStatus, String>),
+    Investigation(Result<Box<cleanmywindows::investigation::Report>, String>),
+    InvestigationProgress(cleanmywindows::investigation::Progress),
     Cleanup(Result<Scan, String>),
     Storage(Result<Analysis, String>),
     Duplicates(Duplicates),
@@ -212,6 +226,12 @@ pub struct CleanApp {
     baseline: Option<cleanmywindows::pulse::Baseline>,
     session_start: Instant,
     motion: bool,
+    investigation: Option<cleanmywindows::investigation::Report>,
+    investigation_progress: Option<cleanmywindows::investigation::Progress>,
+    investigation_seconds: u64,
+    investigation_context: cleanmywindows::investigation::Context,
+    investigation_scan_files: bool,
+    include_investigation: bool,
 }
 impl CleanApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
@@ -295,6 +315,12 @@ impl CleanApp {
             baseline: lab::load_baseline(),
             session_start: Instant::now(),
             motion: lab::load_motion(),
+            investigation: cleanmywindows::investigation::load(),
+            investigation_progress: None,
+            investigation_seconds: 60,
+            investigation_context: Default::default(),
+            investigation_scan_files: true,
+            include_investigation: true,
         };
         app.reload_recovery();
         let tx = app.tx.clone();
@@ -376,7 +402,8 @@ impl CleanApp {
         }
         self.smart_active = true;
         self.stage = 0;
-        self.stages = if self.include_threat { 5 } else { 4 };
+        self.stages =
+            4 + usize::from(self.include_threat) + usize::from(self.include_investigation);
         self.stage_label = tr!(lang, "Preparing your review", "Preparando tu revisión").into();
         self.scan = None;
         self.disk = None;
@@ -393,6 +420,12 @@ impl CleanApp {
         let target = PathBuf::from(&self.threat_target);
         let caches = self.browser_caches;
         let threat = self.include_threat;
+        let investigate = self.include_investigation;
+        let scan_candidates = self.investigation_scan_files;
+        if investigate {
+            self.investigation = None;
+            self.investigation_progress = None;
+        }
         thread::spawn(move || {
             let start = Instant::now();
             let send = |message| {
@@ -424,9 +457,33 @@ impl CleanApp {
                 ));
                 send(Message::Security(security::status(&stop)));
             }
-            if !stop.load(Ordering::Relaxed) {
+            if investigate && !stop.load(Ordering::Relaxed) {
                 send(Message::Stage(
                     2,
+                    tr!(
+                        lang,
+                        "Observing resource use and checking mining indicators",
+                        "Observando recursos y revisando indicios de minería"
+                    )
+                    .into(),
+                ));
+                let result = cleanmywindows::investigation::run(
+                    cleanmywindows::investigation::Options {
+                        seconds: 60,
+                        context: Default::default(),
+                        scan_candidates,
+                    },
+                    &stop,
+                    |p| {
+                        let _ = tx.try_send(Message::InvestigationProgress(p));
+                        wake.request_repaint();
+                    },
+                );
+                send(Message::Investigation(result.map(Box::new)));
+            }
+            if !stop.load(Ordering::Relaxed) {
+                send(Message::Stage(
+                    2 + usize::from(investigate),
                     tr!(
                         lang,
                         "Previewing old temporary files and selected caches",
@@ -438,7 +495,7 @@ impl CleanApp {
             }
             if !stop.load(Ordering::Relaxed) {
                 send(Message::Stage(
-                    3,
+                    3 + usize::from(investigate),
                     tr!(
                         lang,
                         "Mapping your selected storage folder",
@@ -450,7 +507,7 @@ impl CleanApp {
             }
             if threat && !stop.load(Ordering::Relaxed) {
                 send(Message::Stage(
-                    4,
+                    4 + usize::from(investigate),
                     tr!(
                         lang,
                         "Running a detection-only Defender scan",
@@ -477,6 +534,23 @@ impl CleanApp {
         while let Ok(message) = self.rx.try_recv() {
             match message {
                 Message::Inventory(i) => self.inventory = i,
+                Message::InvestigationProgress(p) => self.investigation_progress = Some(p),
+                Message::Investigation(result) => {
+                    self.investigation_progress = None;
+                    if !self.smart_active {
+                        self.busy = None;
+                    }
+                    match result {
+                        Ok(report) => {
+                            if let Err(e) = cleanmywindows::investigation::save(&report) {
+                                self.notice = Some((e, true));
+                            }
+                            self.record(trf!(lang,"Resource investigation: {} mining-related indicators, {} resource hotspots. Observation complete: {}. No remediation requested.","Investigación de recursos: {} indicios relacionados con minería, {} cargas elevadas. Observación completa: {}. Sin solicitar corrección.",report.mining_count(),report.hotspot_count(),report.completed));
+                            self.investigation = Some(*report);
+                        }
+                        Err(e) => self.notice = Some((e, true)),
+                    }
+                }
                 Message::Security(result) => {
                     if !self.smart_active {
                         self.busy = None;
@@ -642,8 +716,8 @@ impl CleanApp {
                     ui.label(
                         RichText::new(tr!(
                             lang,
-                            "0.4 PREVIEW  ·  NATIVE RUST",
-                            "0.4 VISTA PREVIA  ·  RUST NATIVO"
+                            "0.5 PREVIEW  ·  NATIVE RUST",
+                            "0.5 VISTA PREVIA  ·  RUST NATIVO"
                         ))
                         .size(9.)
                         .color(Color32::from_rgb(132, 142, 169)),
@@ -781,14 +855,24 @@ impl CleanApp {
     fn smart(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let lang = self.language;
         self.dashboard_hero(ui, ctx);
+        ui.add_space(12.);
+        self.investigation_summary(ui);
         ui.add_space(14.);
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.checkbox(
                 &mut self.browser_caches,
                 tr!(
                     lang,
                     "Include old Edge / Chrome caches",
                     "Incluir cachés antiguas de Edge / Chrome"
+                ),
+            );
+            ui.checkbox(
+                &mut self.include_investigation,
+                tr!(
+                    lang,
+                    "Investigate resource use (60s)",
+                    "Investigar recursos (60s)"
                 ),
             );
             ui.checkbox(
@@ -2398,6 +2482,7 @@ impl eframe::App for CleanApp {
                         match self.page {
                             Page::Smart => self.smart(ui, ctx),
                             Page::Lab => self.lab(ui),
+                            Page::Investigate => self.investigate(ui, ctx),
                             Page::Protection => self.protection(ui, ctx),
                             Page::Performance => self.performance(ui),
                             Page::Cleanup => self.cleanup(ui, ctx),

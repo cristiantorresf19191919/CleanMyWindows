@@ -175,12 +175,19 @@ fn run(
     Ok((status.code(), output, cancelled))
 }
 pub fn scan(target: &Path, stop: Arc<AtomicBool>) -> Result<ThreatReport, String> {
+    scan_bounded(target, &stop, Duration::from_secs(45 * 60))
+}
+pub fn scan_bounded(
+    target: &Path,
+    stop: &AtomicBool,
+    timeout: Duration,
+) -> Result<ThreatReport, String> {
     let target = std::fs::canonicalize(target)
         .map_err(|e| format!("Choose an existing file or folder: {e}"))?;
     let start = Instant::now();
     let mut c = command(&engine()?);
     c.args(scan_args(&target));
-    let (exit_code, output, cancelled) = run(c, &stop, Duration::from_secs(45 * 60))?;
+    let (exit_code, output, cancelled) = run(c, stop, timeout)?;
     Ok(ThreatReport {
         verdict: verdict(exit_code, cancelled),
         target,
@@ -205,6 +212,7 @@ try {$r.tasks=@(Get-ScheduledTask | Where-Object {$_.TaskPath -notlike '\Microso
 $r | ConvertTo-Json -Depth 4 -Compress
 "#;
     let mut c = command(&powershell);
+    c.env_remove("PSModulePath");
     c.args(["-NoProfile", "-NonInteractive", "-Command", script]);
     let (code, output, cancelled) = run(c, stop, Duration::from_secs(30))?;
     if cancelled {

@@ -1,10 +1,28 @@
-# CleanMyWindows 0.4 preview
+# CleanMyWindows 0.5 preview
 
 A native Rust maintenance app for Windows 10/11 x64. The dark glass design uses
 smoky layered panels, fine borders and champagne gold accents. It is independent
 of CleanMyMac and MacPaw; no web runtime is required.
 
 ## Available now
+
+- Resource/mining investigation observes 30–300 seconds of per-process CPU/GPU
+  activity, correlates process creation identities, groups distributed workers,
+  and compares a second native Windows process enumeration. Repeated list
+  discrepancies are review findings, not proof of a hidden virus.
+- Process launch cues, Run registrations, services, scheduled tasks and two TCP
+  endpoint snapshots provide context. A bounded set of files receives local
+  signature and SHA-256 inspection. Signatures are provenance, not a safe list.
+- Optional targeted Defender custom scans check up to two flagged files, with
+  remediation disabled, existing CPU-throttling policy, and a 60-second timeout
+  per file. A failed, timed-out or cancelled check is shown as incomplete.
+- Smart Scan includes the 60-second investigation by default. The Investigate
+  page supports longer observations, English/Spanish explanations, local reports,
+  clear coverage gaps, and a handoff to the existing detection-only file review.
+
+See [investigation behavior and limits](docs/INVESTIGATION.md). A lack of indicators
+is not proof that malware is absent. This is local, rule-based evidence correlation
+with the installed Defender engine, not a new AI model or a rootkit detector.
 
 - Performance Lab keeps up to 180 CPU/RAM samples (about six minutes). Its chart
   uses real observation times, leaves gaps for missing samples, and reports peak
@@ -19,7 +37,8 @@ of CleanMyMac and MacPaw; no web runtime is required.
   animation; idle pages do not run a continuous animation loop.
 
 - Smart Scan coordinates startup/application inventory, Windows security status,
-  cleanup preview and a selected-folder storage analysis. Threat scanning is opt-in.
+  cleanup preview and a selected-folder storage analysis. Full file/folder threat
+  scans require a chosen target; investigation can check up to two flagged files.
 - Live CPU, RAM, process I/O, network rates, busiest physical GPU engine and any
   temperatures exposed by the hardware/driver. App groups show rolling CPU and
   observed memory growth. A memory-growth signal is not proof of a leak.

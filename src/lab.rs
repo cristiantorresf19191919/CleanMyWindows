@@ -59,7 +59,18 @@ pub(super) fn navigation(
         );
     }
     let center = r.left_center() + Vec2::new(23., 0.);
-    glyph(ui.painter(), center, index, color);
+    glyph(
+        ui.painter(),
+        center,
+        if index == 2 {
+            11
+        } else if index > 2 {
+            index - 1
+        } else {
+            index
+        },
+        color,
+    );
     ui.painter().text(
         r.left_center() + Vec2::new(44., 0.),
         egui::Align2::LEFT_CENTER,
@@ -89,6 +100,10 @@ fn glyph(p: &egui::Painter, c: egui::Pos2, index: usize, color: Color32) {
         ));
     };
     match index {
+        11 => {
+            p.circle_stroke(c - Vec2::new(2., 2.), 6., stroke);
+            line(&[(3., 3.), (9., 9.)]);
+        }
         0 => {
             p.circle_stroke(c, 8., stroke);
             line(&[(-3., 0.), (-0.5, 3.), (4., -3.)]);

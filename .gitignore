@@ -6,6 +6,9 @@
 *.pid
 /performance-sample.json
 /scan-fixture-empty/
+/last-investigation.json
+/investigation-report-*.json
+/laptop-resource-investigation*.json
 .env
 .env.*
 !.env.example
